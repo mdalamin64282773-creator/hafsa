@@ -1,0 +1,65 @@
+  function saveLedger(data) { localStorage.setItem('ledger', JSON.stringify(data)); }
+
+  function addCustomer() {
+    const name = document.getElementById('lgName').value.trim();
+    const product = document.getElementById('lgProduct').value.trim();
+    const due = Number(document.getElementById('lgDue').value);
+    if (!name || !product || !due) { alert('নাম, পণ্য ও বাকির পরিমাণ দিন।'); return; }
+    const data = loadLedger();
+    data.push({ id: Date.now(), name, product, due, payments: [] });
+    saveLedger(data);
+    document.getElementById('lgName').value = '';
+    document.getElementById('lgProduct').value = '';
+    document.getElementById('lgDue').value = '';
+    renderLedger();
+  }
+
+  function addPayment(id) {
+    const amount = Number(prompt('কত টাকা জমা দিল?'));
+    if (!amount || amount <= 0) return;
+    const month = prompt('কোন মাসের কিস্তি? যেমন: ডিসেম্বর ২০২৬', new Date().toLocaleString('bn-BD', { month: 'long', year: 'numeric' }));
+    if (!month) return;
+    const data = loadLedger();
+    const c = data.find(x => x.id === id);
+    c.payments.push({ month, amount });
+    saveLedger(data);
+    renderLedger();
+  }
+
+  function removeCustomer(id) {
+    if (!confirm('এই গ্রাহককে খাতা থেকে মুছে ফেলবেন?')) return;
+    saveLedger(loadLedger().filter(x => x.id !== id));
+    renderLedger();
+  }
+
+  function renderLedger() {
+    const f = n => n.toLocaleString('bn-BD');
+    const data = loadLedger();
+    const box = document.getElementById('ledgerList');
+    if (!data.length) { box.innerHTML = 'এখনও কোনো গ্রাহক যোগ করা হয়নি।'; return; }
+    box.innerHTML = data.map(c => {
+      const paid = c.payments.reduce((s, p) => s + p.amount, 0);
+      const left = Math.max(c.due - paid, 0);
+      const rows = c.payments.map(p => `<li>${p.month}: ${f(p.amount)} টাকা</li>`).join('');
+      return `<div class="result">
+        <b>${c.name}</b> - ${c.product}<br>
+        মোট বাকি ছিল: ${f(c.due)} টাকা | জমা: ${f(paid)} টাকা | <b>এখনও বাকি: ${f(left)} টাকা</b>
+        <ul style="margin:8px 20px">${rows}</ul>
+        <button onclick="addPayment(${c.id})">কিস্তি জমা নিন</button>
+        <button onclick="removeCustomer(${c.id})" style="background:#c0392b">মুছুন</button>
+      </div>`;
+    }).join('');
+  }
+
+  function downloadLedger() {
+    const blob = new Blob([JSON.stringify(loadLedger(), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'kistir-khata-backup.json';
+    a.click();
+  }
+
+  renderLedger();
+</script>
+</body>
+</html>
